@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FlowPipe — Visual AI Workflow Builder</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <!-- Toolbar -->
+    <header id="toolbar">
+        <div class="toolbar-left">
+            <span class="logo">⚡ FlowPipe</span>
+            <div class="toolbar-sep"></div>
+            <button class="tool-btn" onclick="newWorkflow()" title="New (Ctrl+N)">📄 New</button>
+            <button class="tool-btn" onclick="saveWorkflow()" title="Save (Ctrl+S)">💾 Save</button>
+            <button class="tool-btn" onclick="openLoadModal()" title="Open">📂 Open</button>
+            <div class="toolbar-sep"></div>
+            <button class="tool-btn run-btn" onclick="runWorkflow()" title="Run (Ctrl+Enter)">▶ Run</button>
+            <button class="tool-btn" onclick="stopWorkflow()" title="Stop">⏹ Stop</button>
+        </div>
+        <div class="toolbar-center">
+            <input type="text" id="workflow-name" value="Untitled Workflow" class="workflow-name-input">
+        </div>
+        <div class="toolbar-right">
+            <button class="tool-btn" onclick="openSettingsModal()">⚙ Settings</button>
+            <button class="tool-btn" onclick="openTemplatesModal()">📋 Templates</button>
+            <button class="tool-btn" onclick="exportWorkflow()">⬇ Export</button>
+        </div>
+    </header>
+
+    <div id="workspace">
+        <!-- Node Palette -->
+        <aside id="palette">
+            <div class="palette-section">
+                <div class="palette-title">Input / Output</div>
+                <div class="palette-node" draggable="true" data-type="text-input">📝 Text Input</div>
+                <div class="palette-node" draggable="true" data-type="output">📤 Output</div>
+                <div class="palette-node" draggable="true" data-type="logger">📋 Logger</div>
+            </div>
+            <div class="palette-section">
+                <div class="palette-title">AI / LLM</div>
+                <div class="palette-node llm" draggable="true" data-type="llm-openai">🤖 OpenAI</div>
+                <div class="palette-node llm" draggable="true" data-type="llm-claude">🟠 Claude</div>
+                <div class="palette-node llm" draggable="true" data-type="llm-ollama">🦙 Ollama</div>
+                <div class="palette-node llm" draggable="true" data-type="prompt-template">✏️ Prompt Template</div>
+            </div>
+            <div class="palette-section">
+                <div class="palette-title">Transform</div>
+                <div class="palette-node transform" draggable="true" data-type="json-parser">{ } JSON Parser</div>
+                <div class="palette-node transform" draggable="true" data-type="text-split">✂ Text Split</div>
+                <div class="palette-node transform" draggable="true" data-type="regex">🔍 Regex</div>
+                <div class="palette-node transform" draggable="true" data-type="template">📄 Template</div>
+                <div class="palette-node transform" draggable="true" data-type="merge">🔗 Merge</div>
+            </div>
+            <div class="palette-section">
+                <div class="palette-title">Logic</div>
+                <div class="palette-node logic" draggable="true" data-type="if-else">🔀 If / Else</div>
+                <div class="palette-node logic" draggable="true" data-type="delay">⏱ Delay</div>
+            </div>
+            <div class="palette-section">
+                <div class="palette-title">Integration</div>
+                <div class="palette-node integration" draggable="true" data-type="http-request">🌐 HTTP Request</div>
+                <div class="palette-node integration" draggable="true" data-type="javascript">⚡ JavaScript</div>
+            </div>
+        </aside>
+
+        <!-- Canvas -->
+        <div id="canvas-wrap">
+            <svg id="wires-svg"></svg>
+            <div id="canvas"></div>
+        </div>
+
+        <!-- Right Panel: Node Config + Output -->
+        <aside id="right-panel" class="hidden">
+            <div class="panel-tabs">
+                <button class="panel-tab active" data-tab="config" onclick="switchPanelTab('config')">Config</button>
+                <button class="panel-tab" data-tab="output" onclick="switchPanelTab('output')">Output</button>
+            </div>
+            <div id="panel-config" class="panel-content active">
+                <div id="node-config-form"></div>
+            </div>
+            <div id="panel-output" class="panel-content">
+                <pre id="node-output" class="node-output-pre"></pre>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="settings-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>⚙ API Settings</h3>
+                <button class="btn-close" onclick="$('#settings-modal').classList.remove('visible')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>OpenAI API Key</label>
+                    <input type="password" id="setting-openai-key" placeholder="sk-...">
+                </div>
+                <div class="form-group">
+                    <label>Anthropic API Key</label>
+                    <input type="password" id="setting-anthropic-key" placeholder="sk-ant-...">
+                </div>
+                <div class="form-group">
+                    <label>Ollama Base URL</label>
+                    <input type="text" id="setting-ollama-url" value="http://localhost:11434" placeholder="http://localhost:11434">
+                </div>
+                <p style="font-size: 11px; color: var(--text-muted); margin-top: 12px;">
+                    Keys are stored in browser only — never sent to our server.
+                    API calls go directly to providers.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="$('#settings-modal').classList.remove('visible')">Cancel</button>
+                <button class="btn btn-primary" onclick="saveSettings()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Templates Modal -->
+    <div class="modal-overlay" id="templates-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>📋 Workflow Templates</h3>
+                <button class="btn-close" onclick="$('#templates-modal').classList.remove('visible')">✕</button>
+            </div>
+            <div class="modal-body" id="templates-list"></div>
+        </div>
+    </div>
+
+    <!-- Load Modal -->
+    <div class="modal-overlay" id="load-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>📂 Saved Workflows</h3>
+                <button class="btn-close" onclick="$('#load-modal').classList.remove('visible')">✕</button>
+            </div>
+            <div class="modal-body" id="workflows-list"></div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
